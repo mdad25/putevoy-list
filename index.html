@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172033">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Путевой лист</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#172033;color:white;padding:20px 18px 16px}header h1{margin:0;font-size:23px}header p{margin:5px 0 0;color:#c8d0df;font-size:13px}
+main{max-width:680px;margin:auto;padding:14px}
+nav{display:flex;gap:8px;margin-bottom:12px}nav button{flex:1}
+button,.tab{border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:650;background:#e1e6ef;color:#172033}
+button.primary{background:#1769d2;color:white}button.danger{background:#ffe5e5;color:#a21c1c}
+.tab.active{background:#172033;color:white}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #15233a0b}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:#5d6879;margin:0 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #d6dce6;border-radius:10px;font-size:17px;background:#fff;color:#172033}
+.field{margin-bottom:11px}.hint{font-size:12px;color:#778294;margin-top:5px}
+.result{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #edf0f4}
+.result:last-child{border:0}.big{font-size:25px;font-weight:750}.muted{color:#748093;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+.day{border:1px solid #e6eaf0;border-radius:12px;padding:12px;margin:9px 0}
+.daytop{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.small{font-size:13px;color:#647084;margin-top:7px;line-height:1.5}
+.hidden{display:none!important}.warning{color:#a21c1c;font-size:13px}
+footer{text-align:center;color:#8b95a4;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>Путевой лист</h1><p>Учёт газа и бензина · работает офлайн после установки</p></header>
+<main>
+<nav>
+<button class="tab active" id="tabEntry" onclick="showTab('entry')">Новая путёвка</button>
+<button class="tab" id="tabHistory" onclick="showTab('history')">История</button>
+<button class="tab" id="tabSettings" onclick="showTab('settings')">Настройки</button>
+</nav>
+<section id="entry">
+<div class="card">
+<h2>Данные за день</h2>
+<div class="field"><label>Дата путёвки</label><input id="date" type="date"></div>
+<div class="field"><label>Сезон</label><select id="season"><option value="winter">Зима · 26,76 л/100 км</option><option value="summer">Лето · 23,89 л/100 км</option></select><div class="hint">Сезон выбирается по дате путёвки. Даты сезонов можно настроить.</div></div>
+<div class="grid">
+<div class="field"><label>Одометр на начало, км</label><input id="odoStart" type="number" step="0.1" inputmode="decimal"></div>
+<div class="field"><label>Одометр на конец, км</label><input id="odoEnd" type="number" step="0.1" inputmode="decimal"></div>
+</div>
+</div>
+<div class="card">
+<h2>Газ</h2>
+<div class="grid">
+<div class="field"><label>Остаток утром, л</label><input id="gasStart" type="number" step="0.01" inputmode="decimal"></div>
+<div class="field"><label>Заправлено, л</label><input id="gasFill" type="number" step="0.01" value="0" inputmode="decimal"></div>
+</div>
+<div class="field"><label>Дополнительный холостой ход на газу, часов</label><input id="gasIdle" type="number" step="0.1" value="0" inputmode="decimal"><div class="hint">Дополнительный расход: 1,98 л/час. Если не было, оставь 0.</div></div>
+</div>
+<div class="card">
+<h2>Бензин</h2>
+<div class="grid">
+<div class="field"><label>Остаток утром, л</label><input id="petrolStart" type="number" step="0.01" inputmode="decimal"></div>
+<div class="field"><label>Заправлено, л</label><input id="petrolFill" type="number" step="0.01" value="0" inputmode="decimal"></div>
+</div>
+<div class="field"><label>Работа на бензине, часов</label><input id="petrolHours" type="number" step="0.1" value="1" inputmode="decimal"><div class="hint">Расход: 1,5 л/час. По умолчанию 1 час в день.</div></div>
+</div>
+<div class="card">
+<h2>Расчёт</h2>
+<div class="result"><span>Пробег за день</span><strong id="km">0,00 км</strong></div>
+<div class="result"><span>Расход газа</span><strong id="gasUsed">0,00 л</strong></div>
+<div class="result"><span>Остаток газа на конец дня</span><strong class="big" id="gasEnd">0,00 л</strong></div>
+<div class="result"><span>Расход бензина</span><strong id="petrolUsed">1,50 л</strong></div>
+<div class="result"><span>Остаток бензина на конец дня</span><strong class="big" id="petrolEnd">0,00 л</strong></div>
+<div id="validation" class="warning"></div>
+<div class="actions" style="margin-top:14px"><button class="primary" id="saveBtn" onclick="saveDay()">Сохранить путёвку</button><button onclick="resetForm()">Очистить</button></div>
+</div>
+</section>
+<section id="history" class="hidden"><div class="card"><h2>Сохранённые путёвки</h2><div class="actions"><button onclick="exportCSV()">Экспорт таблицы CSV</button><button onclick="backupJSON()">Резервная копия</button><label style="display:inline-flex;align-items:center;justify-content:center;background:#e1e6ef;border-radius:12px;padding:12px 14px;font-weight:650;font-size:14px">Восстановить копию<input type="file" accept="application/json" style="display:none" onchange="restoreJSON(event)"></label></div><div id="historyList"></div></div></section>
+<section id="settings" class="hidden">
+<div class="card"><h2>Сезонные нормы газа</h2>
+<div class="grid"><div class="field"><label>Лето, л/100 км</label><input id="summerRate" type="number" step="0.01" value="23.89"></div><div class="field"><label>Зима, л/100 км</label><input id="winterRate" type="number" step="0.01" value="26.76"></div></div>
+<div class="grid"><div class="field"><label>Начало зимнего сезона</label><input id="winterStart" type="text" placeholder="01-10" value="10-01"></div><div class="field"><label>Конец зимнего сезона</label><input id="winterEnd" type="text" placeholder="30-04" value="04-30"></div></div>
+<div class="hint">Формат дат: ММ-ДД. Например, 10-01 означает 1 октября, 04-30 означает 30 апреля. Если зима переходит через Новый год, приложение это учитывает.</div>
+<button class="primary" style="width:100%;margin-top:12px" onclick="saveSettings()">Сохранить настройки</button></div>
+<div class="card"><h2>Правила расчёта</h2><p class="small">Газ: весь дневной пробег × сезонная норма / 100 + дополнительный холостой ход × 1,98 л/час.</p><p class="small">Бензин: количество часов × 1,5 л/час. Километры на бензин и газ не разделяются.</p><p class="small">Остаток = остаток утром + заправка − расход. Остатки следующего дня подставляются автоматически.</p></div>
+<div class="card"><button class="danger" style="width:100%" onclick="clearAll()">Удалить все данные</button></div>
+</section>
+</main><footer>Данные хранятся локально в браузере этого устройства. Делай резервную копию регулярно.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=x=>(Number(x)||0).toFixed(2).replace('.',',');
+const num=id=>Number(String($(id).value||'0').replace(',','.'))||0;
+let records=JSON.parse(localStorage.getItem('waybillRecords')||'[]');
+let settings=JSON.parse(localStorage.getItem('waybillSettings')||'{"summerRate":23.89,"winterRate":26.76,"winterStart":"10-01","winterEnd":"04-30"}');
+function persist(){localStorage.setItem('waybillRecords',JSON.stringify(records))}
+function showTab(tab){['entry','history','settings'].forEach(x=>$(x).classList.toggle('hidden',x!==tab));['Entry','History','Settings'].forEach(x=>$('tab'+x).classList.toggle('active',x.toLowerCase()===tab));if(tab==='history')renderHistory();if(tab==='settings')loadSettings()}
+function seasonFor(date){let d=date.slice(5),s=settings.winterStart,e=settings.winterEnd;return s<=e?(d>=s&&d<=e?'winter':'summer'):(d>=s||d<=e?'winter':'summer')}
+function calc(){let km=num('odoEnd')-num('odoStart'),season=$('season').value,rate=season==='winter'?settings.winterRate:settings.summerRate,gasUse=km*rate/100+num('gasIdle')*1.98,petrolUse=num('petrolHours')*1.5,ge=num('gasStart')+num('gasFill')-gasUse,pe=num('petrolStart')+num('petrolFill')-petrolUse;
+$('km').textContent=fmt(km)+' км';$('gasUsed').textContent=fmt(gasUse)+' л';$('gasEnd').textContent=fmt(ge)+' л';$('petrolUsed').textContent=fmt(petrolUse)+' л';$('petrolEnd').textContent=fmt(pe)+' л';
+$('validation').textContent=km<0?'Ошибка: конечный одометр меньше начального.':ge<0||pe<0?'Внимание: расчётный остаток одного из видов топлива отрицательный.':'';
+return {km,gasUse,petrolUse,gasEnd:Math.round(ge*100)/100,petrolEnd:Math.round(pe*100)/100,rate}}
+function setSeasonFromDate(){if($('date').value)$('season').value=seasonFor($('date').value);calc()}
+function latestBefore(date){return records.filter(r=>r.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0]}
+function fillFromPrevious(){let prev=latestBefore($('date').value);if(prev){$('gasStart').value=prev.gasEnd.toFixed(2);$('petrolStart').value=prev.petrolEnd.toFixed(2)}}
+function saveDay(){let date=$('date').value;if(!date){alert('Укажи дату путёвки.');return}let c=calc();if(c.km<0){alert('Проверь показания одометра.');return}
+let r={date,season:$('season').value,odoStart:num('odoStart'),odoEnd:num('odoEnd'),km:c.km,gasStart:num('gasStart'),gasFill:num('gasFill'),gasIdle:num('gasIdle'),gasRate:c.rate,gasUse:c.gasUse,gasEnd:c.gasEnd,petrolStart:num('petrolStart'),petrolFill:num('petrolFill'),petrolHours:num('petrolHours'),petrolUse:c.petrolUse,petrolEnd:c.petrolEnd};
+let idx=records.findIndex(x=>x.date===date);if(idx>=0){if(!confirm('Путёвка за эту дату уже есть. Перезаписать?'))return;records[idx]=r}else records.push(r);records.sort((a,b)=>a.date.localeCompare(b.date));persist();alert('Путёвка сохранена. Остатки на следующий день: газ '+fmt(r.gasEnd)+' л, бензин '+fmt(r.petrolEnd)+' л.');renderHistory()}
+function resetForm(){['odoStart','odoEnd','gasStart','petrolStart'].forEach(x=>$(x).value='');$('gasFill').value='0';$('gasIdle').value='0';$('petrolFill').value='0';$('petrolHours').value='1';calc()}
+function renderHistory(){let el=$('historyList');if(!records.length){el.innerHTML='<p class="muted">Пока нет сохранённых путёвок.</p>';return}el.innerHTML=[...records].reverse().map(r=>`<div class="day"><div class="daytop"><span>${r.date}</span><span>${fmt(r.km)} км</span></div><div class="small">Газ: расход ${fmt(r.gasUse)} л · остаток ${fmt(r.gasEnd)} л<br>Бензин: расход ${fmt(r.petrolUse)} л · остаток ${fmt(r.petrolEnd)} л</div><div class="actions" style="margin-top:9px"><button onclick="editDay('${r.date}')">Открыть / исправить</button><button class="danger" onclick="deleteDay('${r.date}')">Удалить</button></div></div>`).join('')}
+function editDay(date){let r=records.find(x=>x.date===date);showTab('entry');$('date').value=r.date;$('season').value=r.season;for(let [id,key] of Object.entries({odoStart:'odoStart',odoEnd:'odoEnd',gasStart:'gasStart',gasFill:'gasFill',gasIdle:'gasIdle',petrolStart:'petrolStart',petrolFill:'petrolFill',petrolHours:'petrolHours'}))$(id).value=r[key];calc()}
+function deleteDay(date){if(confirm('Удалить путёвку за '+date+'?')){records=records.filter(r=>r.date!==date);persist();renderHistory()}}
+function loadSettings(){for(let k of ['summerRate','winterRate','winterStart','winterEnd'])$(k).value=settings[k]}
+function saveSettings(){settings={summerRate:num('summerRate'),winterRate:num('winterRate'),winterStart:$('winterStart').value,winterEnd:$('winterEnd').value};localStorage.setItem('waybillSettings',JSON.stringify(settings));setSeasonFromDate();alert('Настройки сохранены.')}
+function exportCSV(){let cols=['date','season','odoStart','odoEnd','km','gasStart','gasFill','gasIdle','gasUse','gasEnd','petrolStart','petrolFill','petrolHours','petrolUse','petrolEnd'];let rows=[cols.join(';'),...records.map(r=>cols.map(k=>r[k]).join(';'))];download('\ufeff'+rows.join('\n'),'putevye_listy.csv','text/csv;charset=utf-8')}
+function backupJSON(){download(JSON.stringify({records,settings},null,2),'putevoy_list_backup.json','application/json')}
+function restoreJSON(e){let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result);if(!Array.isArray(x.records))throw Error();records=x.records;settings=x.settings||settings;persist();localStorage.setItem('waybillSettings',JSON.stringify(settings));renderHistory();alert('Резервная копия восстановлена.')}catch(_){alert('Не удалось прочитать файл копии.')}};rd.readAsText(f)}
+function download(data,name,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+function clearAll(){if(confirm('Удалить все путёвки и настройки? Сначала скачай резервную копию, если данные нужны.')){records=[];persist();localStorage.removeItem('waybillSettings');location.reload()}}
+['odoStart','odoEnd','gasStart','gasFill','gasIdle','petrolStart','petrolFill','petrolHours','season'].forEach(id=>$(id).addEventListener('input',calc));
+$('date').addEventListener('change',()=>{setSeasonFromDate();fillFromPrevious()});
+$('date').value=new Date().toISOString().slice(0,10);
+if(records.length){let last=[...records].sort((a,b)=>b.date.localeCompare(a.date))[0];$('gasStart').value=last.gasEnd.toFixed(2);$('petrolStart').value=last.petrolEnd.toFixed(2);$('odoStart').value=last.odoEnd}
+setSeasonFromDate();calc();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
