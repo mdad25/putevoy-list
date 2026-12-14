@@ -88,7 +88,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{
 <header><h1>Путевой лист</h1><p>Учёт газа и бензина · работает офлайн после установки</p></header>
 <main>
 <nav>
-<button class="tab active" id="tabEntry" onclick="showTab('entry')">Новая путёвка</button>
+<button class="tab active" id="tabEntry" onclick="startNewWaybill();showTab('entry')">Новая путёвка</button>
 <button class="tab" id="tabHistory" onclick="showTab('history')">История</button>
 <button class="tab" id="tabSettings" onclick="showTab('settings')">Настройки</button>
 </nav>
@@ -176,11 +176,14 @@ $('validation').textContent=km<0?'Ошибка: конечный одометр 
 return {km,gasKm,petrolKm,gasDrive,gasIdleUse,petrolDrive,petrolWarm,gasUse,petrolUse,gasEnd:Math.round(ge*100)/100,petrolEnd:Math.round(pe*100)/100,rate,petrolRate,diff}}
 function setSeasonFromDate(){if($('date').value)$('season').value=seasonFor($('date').value);calc()}
 function latestBefore(date){return records.filter(r=>r.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0]}
-function fillFromPrevious(){let prev=latestBefore($('date').value);if(prev){$('gasStart').value=prev.gasEnd.toFixed(2);$('petrolStart').value=prev.petrolEnd.toFixed(2)}}
+function fillFromPrevious(){let prev=latestBefore($('date').value);if(prev){$('odoStart').value=String(prev.odoEnd);$('gasStart').value=Number(prev.gasEnd||0).toFixed(2);$('petrolStart').value=Number(prev.petrolEnd||0).toFixed(2)}else{$('odoStart').value='';$('gasStart').value='';$('petrolStart').value=''}}
+function localToday(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function startNewWaybill(date=localToday()){ $('date').value=date; $('odoEnd').value=''; $('gasFill').value='0'; $('gasIdle').value='0'; $('gasKm').value='0'; $('petrolFill').value='0'; $('petrolHours').value='1'; $('petrolKm').value='0'; fillFromPrevious(); setSeasonFromDate(); calc(); }
+
 function saveDay(){let date=$('date').value;if(!date){alert('Укажи дату путёвки.');return}let c=calc();if(c.km<0){alert('Проверь показания одометра.');return}if(c.diff!==0){alert('Сумма километров на газу и бензине должна равняться общему пробегу.');return}
 let r={date,season:$('season').value,odoStart:num('odoStart'),odoEnd:num('odoEnd'),km:c.km,gasKm:c.gasKm,petrolKm:c.petrolKm,gasStart:num('gasStart'),gasFill:num('gasFill'),gasIdle:num('gasIdle'),gasRate:c.rate,petrolRate:c.petrolRate,gasUse:c.gasUse,gasEnd:c.gasEnd,petrolStart:num('petrolStart'),petrolFill:num('petrolFill'),petrolHours:num('petrolHours'),petrolUse:c.petrolUse,petrolEnd:c.petrolEnd};
 let idx=records.findIndex(x=>x.date===date);if(idx>=0){if(!confirm('Путёвка за эту дату уже есть. Перезаписать?'))return;records[idx]=r}else records.push(r);records.sort((a,b)=>a.date.localeCompare(b.date));persist();alert('Путёвка сохранена. Остатки на следующий день: газ '+fmt(r.gasEnd)+' л, бензин '+fmt(r.petrolEnd)+' л.');renderHistory()}
-function resetForm(){['odoStart','odoEnd','gasStart','petrolStart'].forEach(x=>$(x).value='');$('gasFill').value='0';$('gasIdle').value='0';$('petrolFill').value='0';$('petrolHours').value='1';$('petrolKm').value='0';$('gasKm').value=String(Math.max(0,num('odoEnd')-num('odoStart')));calc()}
+function resetForm(){startNewWaybill($('date').value||localToday())}
 function renderHistory(){let el=$('historyList');if(!records.length){el.innerHTML='<p class="muted">Пока нет сохранённых путёвок.</p>';return}el.innerHTML=[...records].reverse().map(r=>`<div class="day"><div class="daytop"><span>${r.date}</span><span>${fmt(r.km)} км</span></div><div class="small">Пробег: газ ${fmt(r.gasKm??r.km)} км · бензин ${fmt(r.petrolKm??0)} км<br>Газ: расход ${fmt(r.gasUse)} л · остаток ${fmt(r.gasEnd)} л<br>Бензин: расход ${fmt(r.petrolUse)} л · остаток ${fmt(r.petrolEnd)} л</div><div class="actions" style="margin-top:9px"><button onclick="editDay('${r.date}')">Открыть / исправить</button><button class="danger" onclick="deleteDay('${r.date}')">Удалить</button></div></div>`).join('')}
 function editDay(date){let r=records.find(x=>x.date===date);showTab('entry');$('date').value=r.date;$('season').value=r.season;for(let [id,key] of Object.entries({odoStart:'odoStart',odoEnd:'odoEnd',gasStart:'gasStart',gasFill:'gasFill',gasIdle:'gasIdle',petrolStart:'petrolStart',petrolFill:'petrolFill',petrolHours:'petrolHours',gasKm:'gasKm',petrolKm:'petrolKm'}))$(id).value=(r[key]??(key==='gasKm'?r.km:0));calc()}
 function deleteDay(date){if(confirm('Удалить путёвку за '+date+'?')){records=records.filter(r=>r.date!==date);persist();renderHistory()}}
@@ -193,10 +196,8 @@ function download(data,name,type){let a=document.createElement('a'),u=URL.create
 function clearAll(){if(confirm('Удалить все путёвки и настройки? Сначала скачай резервную копию, если данные нужны.')){records=[];persist();localStorage.removeItem('waybillSettings');location.reload()}}
 ['odoStart','odoEnd','gasStart','gasFill','gasIdle','petrolStart','petrolFill','petrolHours','gasKm','petrolKm','season'].forEach(id=>$(id).addEventListener('input',calc));
 ['odoStart','odoEnd'].forEach(id=>$(id).addEventListener('input',()=>{let total=Math.max(0,num('odoEnd')-num('odoStart'));$('gasKm').value=String(Math.max(0,Math.round((total-num('petrolKm'))*100)/100));calc()}));
-$('date').addEventListener('change',()=>{setSeasonFromDate();fillFromPrevious()});
-$('date').value=new Date().toISOString().slice(0,10);$('gasKm').value='0';$('petrolKm').value='0';
-if(records.length){let last=[...records].sort((a,b)=>b.date.localeCompare(a.date))[0];$('gasStart').value=last.gasEnd.toFixed(2);$('petrolStart').value=last.petrolEnd.toFixed(2);$('odoStart').value=last.odoEnd;$('gasKm').value='0';$('petrolKm').value='0'}
-setSeasonFromDate();$('gasKm').value=String(Math.max(0,num('odoEnd')-num('odoStart')));calc();
+$('date').addEventListener('change',()=>startNewWaybill($('date').value||localToday()));
+startNewWaybill();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
